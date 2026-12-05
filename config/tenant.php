@@ -45,6 +45,12 @@ return [
         'store' => is_string(getenv('SESSION_STORE')) && getenv('SESSION_STORE') !== '' ? getenv('SESSION_STORE') : 'database',
         'idle_timeout' => 7200,
     ],
+    // Personal data. `erasure_grace_days`: days before a deleted account is erased, cancelled by signing in (default
+    // 7). `retention`: for each kind, how long it is kept by default and the shortest and longest a site's admins may
+    // choose under Site settings → Privacy; you can only narrow what SightPress allows. Kinds: audit_months,
+    // unverified_days, invitation_days, code_days, sms_days, assistant_months. For example:
+    // 'privacy' => ['erasure_grace_days' => 14, 'retention' => ['audit_months' => ['default' => 24, 'min' => 12, 'max' => 84]]],
+    'privacy' => [],
     // Optional modules ("features"). Each site's admins turn them on or off on the Features screen, or with
     // `bin/sightpress site:module:enable|disable`. `defaults` replaces a module's own default for new sites (existing
     // sites keep their choice); `locked` turns a module on (true) or off (false) for every site, and the sites' admins
