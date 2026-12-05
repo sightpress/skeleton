@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/sightpress/skeleton/compare/0.5.0...0.6.0) (2026-12-05)
+
+
+### Features
+
+* sign-ins in each site's database, optional Redis profile and a two-server check (H-9) ([#39](https://github.com/sightpress/skeleton/issues/39)) ([9cacc67](https://github.com/sightpress/skeleton/commit/9cacc67543fe732f072e63c2a443518e0ecb98ce))
+
+
+### Miscellaneous
+
+* require core 0.6 ([#43](https://github.com/sightpress/skeleton/issues/43)) ([576efc6](https://github.com/sightpress/skeleton/commit/576efc6002622f1c0b5aa4bca176924c4a06c2f2))
+
 ## [0.5.0](https://github.com/sightpress/skeleton/compare/0.4.0...0.5.0) (2026-11-27)
 
 
