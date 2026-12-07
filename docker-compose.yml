@@ -147,8 +147,9 @@ services:
       timeout: 5s
       retries: 30
 
-  # Optional: keeps sign-ins (sessions) when `session.store` is `redis` in config/tenant.php, with
-  # SESSION_REDIS_DSN=redis://redis:6379 in .env. Start it with `--profile redis`. Sessions only, so nothing is saved.
+  # Optional: keeps sign-ins (sessions), and from SightPress 0.7 the page cache, when `session.store` is `redis` in
+  # config/tenant.php, with SESSION_REDIS_DSN=redis://redis:6379 in .env. Start it with `--profile redis`. Nothing in
+  # it needs to survive a restart, so nothing is saved.
   redis:
     profiles: ["redis"]
     image: redis:8-alpine

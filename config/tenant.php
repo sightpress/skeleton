@@ -45,6 +45,13 @@ return [
         'store' => is_string(getenv('SESSION_STORE')) && getenv('SESSION_STORE') !== '' ? getenv('SESSION_STORE') : 'database',
         'idle_timeout' => 7200,
     ],
+    // Page and read caches (SightPress 0.7): public pages are kept ready after their first visit and update by
+    // themselves the moment anything they show changes. `store` follows `session.store` unless given: 'files' (this
+    // web server only), 'database' (pages in files on each server, what changed in each site's database, so every
+    // server sees it) or 'redis' (CACHE_REDIS_DSN, else SESSION_REDIS_DSN). `ttl`: seconds a page is kept at most
+    // (60 to 45000, default 3600). `shared_max_age`: seconds a CDN in front of your sites may keep a page (0 to 3600,
+    // default 0 = none). `bin/sightpress site:cache:clear <site>` clears one site's caches. For example:
+    // 'cache' => ['enabled' => true, 'store' => 'redis', 'ttl' => 3600, 'shared_max_age' => 60],
     // Personal data. `erasure_grace_days`: days before a deleted account is erased, cancelled by signing in (default
     // 7). `retention`: for each kind, how long it is kept by default and the shortest and longest a site's admins may
     // choose under Site settings → Privacy; you can only narrow what SightPress allows. Kinds: audit_months,
