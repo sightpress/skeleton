@@ -53,6 +53,11 @@ PHP and nginx both read them when they start (`docker/limits.sh`), so they alway
 recommended *standard* values (64 MB files). After changing them, restart (`docker compose up -d`) and check with
 `docker compose exec php bin/sightpress system:check`.
 
+nginx compresses text with gzip and lets browsers keep files whose address has a version (`?v=…`, and the theme
+files `theme:publish-assets` publishes) for a year (`docker/nginx/default.conf.template`). Brotli needs the
+`ngx_brotli` module, which the official nginx image doesn't have: the config has the lines to uncomment once it is
+loaded (see `docs-todo/asset-delivery.md`).
+
 Shortcuts (`make help` lists them):
 
 - `make up` (add `PROFILE=mysql`, `mariadb` or `postgres`) and `make down`; or `composer up` and `composer down`

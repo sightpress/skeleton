@@ -2,6 +2,18 @@
 #
 # nginx's entrypoint fills in ${SIGHTPRESS_BODY_LIMIT} and ${UPLOAD_TIMEOUT} from .env (docker/limits.sh), the same
 # values PHP gets, and writes the result to /etc/nginx/conf.d/default.conf.
+#
+# Asset delivery (core ADR-0100): text is compressed, and files whose address names their version are kept by
+# browsers and CDNs for a year. SightPress answers /assets/ (theme, admin panel and module files) itself, with the
+# same headers; the rules here are for the files nginx sends from public/.
+
+# A file nginx sends with a version in its address (?v=…, as asset() writes it) never changes: keep it for a year.
+# Without one, browsers ask again after five minutes.
+map $arg_v $sightpress_static_cache {
+    ""      "public, max-age=300";
+    default "public, max-age=31536000, immutable";
+}
+
 server {
     listen 80 default_server;
     server_name _;
@@ -14,14 +26,54 @@ server {
     client_body_timeout ${UPLOAD_TIMEOUT}s;
     error_page 413 /_sightpress/request-too-large;
 
+    # gzip for every text response, PHP's pages included (HTML is always compressed once gzip is on). Pictures,
+    # fonts (woff2) and video are compressed already and left alone.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types text/css text/javascript application/javascript text/plain text/markdown text/xml application/xml
+        application/json application/ld+json application/manifest+json application/rss+xml application/atom+xml
+        image/svg+xml image/vnd.microsoft.icon font/ttf font/otf;
+
+    # Brotli compresses text about 15 to 20 % smaller than gzip, but needs the ngx_brotli module
+    # (https://github.com/google/ngx_brotli), which the official nginx image doesn't include. With an nginx that has
+    # it (built with it, or a distribution's package such as libnginx-mod-http-brotli-filter and -static), load it in
+    # nginx.conf and uncomment these lines; browsers that can't read Brotli still get gzip.
+    #
+    #   load_module modules/ngx_http_brotli_filter_module.so;    (nginx.conf, top level)
+    #   load_module modules/ngx_http_brotli_static_module.so;
+    #
+    #brotli on;
+    #brotli_comp_level 5;
+    #brotli_min_length 1024;
+    #brotli_types text/css text/javascript application/javascript text/plain text/markdown text/xml application/xml
+    #    application/json application/ld+json application/manifest+json application/rss+xml application/atom+xml
+    #    image/svg+xml image/vnd.microsoft.icon font/ttf font/otf;
+
     location / {
+        add_header Cache-Control $sightpress_static_cache always;
+        add_header X-Content-Type-Options nosniff always;
         try_files $uri /index.php$is_args$args;
     }
 
-    # Theme fonts published by theme:publish-assets. Browsers fetch fonts from a CDN only with this header.
-    location ~* ^/themes/.+\.woff2$ {
-        add_header Access-Control-Allow-Origin "*" always;
-        try_files $uri =404;
+    # Theme files published by theme:publish-assets: public/themes/<theme>/<version>/assets-<checksum>/…. The address
+    # changes whenever a file does, so browsers and CDNs keep them for a year. Anything else under /themes/ is left
+    # to SightPress (a page may be called "themes").
+    location ~ ^/themes/[^/]+/[^/]+/assets-[0-9a-f]+/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options nosniff always;
+        try_files $uri /index.php$is_args$args;
+
+        # Browsers fetch fonts from a CDN only with this header. (A location with add_header of its own doesn't
+        # inherit the ones above, so they are repeated.)
+        location ~* \.woff2$ {
+            add_header Cache-Control "public, max-age=31536000, immutable" always;
+            add_header X-Content-Type-Options nosniff always;
+            add_header Access-Control-Allow-Origin "*" always;
+            try_files $uri /index.php$is_args$args;
+        }
     }
 
     location = /index.php {
