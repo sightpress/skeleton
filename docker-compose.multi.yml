@@ -1,6 +1,7 @@
 # Two PHP servers behind one nginx, with no sticky sessions: nginx sends each request to the next server in turn
-# (`php` resolves to both containers). For checking that sign-ins work whichever server answers; tests/multi-server.sh
-# uses it:
+# (`php` resolves to both containers). Each server has its own cache folder, as two hosts would, so only what the
+# stores share (sign-ins, rate limits, cache versions) is shared. For checking that sign-ins and rate limits work
+# whichever server answers; tests/multi-server.sh uses it:
 #
 #   tests/multi-server.sh database      (or: redis)
 #
@@ -13,6 +14,9 @@ services:
       APP_SECRET: ${APP_SECRET:?set APP_SECRET}
       SESSION_STORE: ${SESSION_STORE:-database}
       SESSION_REDIS_DSN: redis://redis:6379
+    # A cache folder per server (var/cache lives in the project folder, which both mount).
+    tmpfs:
+      - /app/var/cache:mode=1777
 
   nginx:
     # Logs which server answered, so the check can see that both did.

@@ -106,12 +106,20 @@ return [
     // from standard input) and turn them on (`site:sms:enable <site>`). Or give every site a default provider here,
     // with its key in the SMS_API_KEY environment variable. The budget is message parts per site and month (0 = no
     // limit), of which `reserved_for_codes` are kept for security codes; `countries` null = the country of each
-    // site's main language. For example:
+    // site's main language. `daily_cap` (SightPress 0.7): message parts a site may send each day (default 200, 0 = no
+    // cap); once reached, nothing more is sent until midnight UTC and the site's admins get an email (a site can have
+    // its own: `site:sms:set <site> --daily-cap=500`). For example:
     // 'sms' => ['provider' => 'twilio', 'account' => 'AC…', 'sender' => 'Riverside', 'monthly_budget' => 1000, 'countries' => ['GB', 'IE']],
     'sms' => [
         'site_providers' => false,
         'require_for_existing' => false,
     ],
+    // The load balancers, reverse proxies or CDNs in front of SightPress, by address or range (SightPress 0.7). Only
+    // from these are the Forwarded, X-Forwarded-For, -Proto and -Host headers believed, so each visitor's own address
+    // counts for rate limits and analytics, and HTTPS ended at the proxy still gives https:// links. Empty: none (the
+    // docker compose setup needs none: nginx gives PHP the visitor's address). `bin/sightpress system:check` warns
+    // when requests come through a proxy that isn't listed. For example:
+    // 'trusted_proxies' => ['10.0.0.0/8', '2001:db8::/32'],
     // Two-step confirmation: a code by text before important changes. 'optional' (each site's admins choose, on
     // Site settings → Security), 'required' (every site with text messages) or 'off' (no site).
     'two_step' => 'optional',
