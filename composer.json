@@ -28,7 +28,9 @@
     "phpstan/phpstan-phpunit": "^2",
     "phpstan/phpstan-strict-rules": "^2",
     "phpunit/phpunit": "^13",
-    "rector/rector": "^2"
+    "rector/rector": "^2",
+    "roave/security-advisories": "dev-latest",
+    "vimeo/psalm": "^7.30"
   },
   "minimum-stability": "dev",
   "prefer-stable": true,
@@ -52,6 +54,10 @@
     "cs-check": "php-cs-fixer check --diff",
     "cs-fix": "php-cs-fixer fix",
     "phpstan": "phpstan analyse --no-progress",
+    "taint": [
+      "Composer\\Config::disableProcessTimeout",
+      "psalm --taint-analysis --no-progress --show-info=false"
+    ],
     "rector": "rector process",
     "test": "phpunit",
     "test:unit": "phpunit --testsuite unit",
@@ -83,6 +89,7 @@
     "cs-check": "Check the code style (PSR-12) without changing files.",
     "cs-fix": "Fix the code style (PSR-12).",
     "phpstan": "Run static analysis (PHPStan, level max).",
+    "taint": "Follow request values and other input to the places they could do harm (HTML, SQL, headers, file paths, outbound URLs) with Psalm's taint analysis.",
     "rector": "Apply automated refactorings (PHP 8.5 set).",
     "test": "Run the unit and integration test suites.",
     "test:unit": "Run the unit test suite.",
