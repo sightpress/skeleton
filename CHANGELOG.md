@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.7.0](https://github.com/sightpress/skeleton/compare/0.6.0...0.7.0) (2026-12-12)
+
+
+### Performance
+
+* gzip, Brotli block and long cache in nginx (H-2.8) ([#44](https://github.com/sightpress/skeleton/issues/44)) ([0e7aea1](https://github.com/sightpress/skeleton/commit/0e7aea17eef48f8d66584af5f24fe5a924cd4eff))
+
+
+### Documentation
+
+* name the page cache settings in config/tenant.php and .env.example (H-2.10) ([#46](https://github.com/sightpress/skeleton/issues/46)) ([263ab5f](https://github.com/sightpress/skeleton/commit/263ab5fbaf40afcd8a1f8f1501f2d490fcf647d5))
+
+
+### Miscellaneous
+
+* require core 0.7 (Q-5) ([#50](https://github.com/sightpress/skeleton/issues/50)) ([7ea9e04](https://github.com/sightpress/skeleton/commit/7ea9e04eff6a8c8f416b1a27dfd955bfc1482c1f))
+
 ## [0.6.0](https://github.com/sightpress/skeleton/compare/0.5.0...0.6.0) (2026-12-05)
 
 
