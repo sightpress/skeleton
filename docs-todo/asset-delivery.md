@@ -19,8 +19,11 @@ Operators, and anyone copying the nginx config to a server. No SightPress permis
   `libnginx-mod-http-brotli-static`), add the `load_module` lines to `nginx.conf` and uncomment the block. Check with
   `curl -sI -H 'Accept-Encoding: br' http://localhost:8080/ | grep -i content-encoding`.
 - **Published theme files** (`/themes/<theme>/<version>/assets-<checksum>/…`, written by `theme:publish-assets`):
-  `Cache-Control: public, max-age=31536000, immutable`, and `Access-Control-Allow-Origin: *` on fonts so a CDN can
-  serve them.
+  `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`, and
+  `Access-Control-Allow-Origin: *` on fonts so a CDN can serve them. SVG files get
+  `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`, so a script in one never runs. Only the
+  types SightPress serves itself are sent (CSS, JavaScript, SVG, PNG, JPEG, WebP, icons and woff2 fonts); any other
+  file there is not found.
 - **Other files in `public/`**: a year when the address has `?v=`, otherwise five minutes.
 - `/assets/…` (theme, admin panel and module files) goes to PHP, which sends the same headers itself.
 
@@ -33,3 +36,25 @@ Checks: `curl -sI -H 'Accept-Encoding: gzip' http://localhost:8080/assets/css/si
 Apache: `mod_deflate` (`AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript
 application/json image/svg+xml …`) and `mod_brotli` the same way; `mod_headers` for the year-long `Cache-Control` on
 `/themes/*/assets-*/`. Caddy and FrankenPHP: `encode zstd gzip` (Brotli only through a plugin).
+
+Whatever the server, send the same headers on `/themes/*/assets-*/` as nginx does: `X-Content-Type-Options: nosniff`
+on every file, and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'` on SVG files. For example,
+in Apache:
+
+```apache
+<LocationMatch "^/themes/[^/]+/[^/]+/assets-[0-9a-f]+/">
+    Header always set X-Content-Type-Options "nosniff"
+</LocationMatch>
+<LocationMatch "^/themes/[^/]+/[^/]+/assets-[0-9a-f]+/.+\.(?i:svg)$">
+    Header always set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'"
+</LocationMatch>
+```
+
+And in a Caddyfile (Caddy or FrankenPHP):
+
+```caddy
+@themeFiles path_regexp ^/themes/[^/]+/[^/]+/assets-[0-9a-f]+/
+header @themeFiles X-Content-Type-Options nosniff
+@themeSvg path_regexp (?i)^/themes/[^/]+/[^/]+/assets-[0-9a-f]+/.+\.svg$
+header @themeSvg Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'"
+```

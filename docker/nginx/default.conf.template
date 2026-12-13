@@ -60,20 +60,34 @@ server {
 
     # Theme files published by theme:publish-assets: public/themes/<theme>/<version>/assets-<checksum>/…. The address
     # changes whenever a file does, so browsers and CDNs keep them for a year. Anything else under /themes/ is left
-    # to SightPress (a page may be called "themes").
+    # to SightPress (a page may be called "themes"). They get the same headers as SightPress sends on /assets/
+    # (core's ThemeAssetHandler), and only the file types it serves are sent: anything else, such as a file left by
+    # an older version, is not found. (A location with add_header of its own doesn't inherit the ones above, so they
+    # are repeated.)
     location ~ ^/themes/[^/]+/[^/]+/assets-[0-9a-f]+/ {
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
-        add_header X-Content-Type-Options nosniff always;
-        try_files $uri /index.php$is_args$args;
+        location ~* \.(?:css|js|png|jpg|webp|ico)$ {
+            add_header Cache-Control "public, max-age=31536000, immutable" always;
+            add_header X-Content-Type-Options nosniff always;
+            try_files $uri /index.php$is_args$args;
+        }
 
-        # Browsers fetch fonts from a CDN only with this header. (A location with add_header of its own doesn't
-        # inherit the ones above, so they are repeated.)
+        # An SVG file may hold a script: this policy lets it run nothing, even when opened on its own.
+        location ~* \.svg$ {
+            add_header Cache-Control "public, max-age=31536000, immutable" always;
+            add_header X-Content-Type-Options nosniff always;
+            add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'" always;
+            try_files $uri /index.php$is_args$args;
+        }
+
+        # Browsers fetch fonts from a CDN only with this header.
         location ~* \.woff2$ {
             add_header Cache-Control "public, max-age=31536000, immutable" always;
             add_header X-Content-Type-Options nosniff always;
             add_header Access-Control-Allow-Origin "*" always;
             try_files $uri /index.php$is_args$args;
         }
+
+        return 404;
     }
 
     location = /index.php {
