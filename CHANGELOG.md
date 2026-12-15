@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/sightpress/skeleton/compare/0.7.0...0.7.1) (2026-12-13)
+
+
+### Bug fixes
+
+* published theme files get the same headers and file types as core (H-1.2) ([#51](https://github.com/sightpress/skeleton/issues/51)) ([631ed8f](https://github.com/sightpress/skeleton/commit/631ed8f5655eb35806bcfa70a2899912ad21ce8c))
+
 ## [0.7.0](https://github.com/sightpress/skeleton/compare/0.6.0...0.7.0) (2026-12-12)
 
 
