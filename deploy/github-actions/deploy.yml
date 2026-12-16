@@ -1,0 +1,9 @@
+# EXAMPLE GitHub Actions workflow that deploys a SightPress project to one server over SSH: composer install
+# --no-dev, rsync into a new release folder, switch the current symlink, `bin/sightpress upgrade --yes`, reload
+# PHP-FPM, check the health address, keep the last three releases. An example to adapt, not a supported service.
+# It lives outside .github/workflows on purpose, so it never runs until you copy it there.
+#
+# Used by the deploy with GitHub Actions guide (docs: Run SightPress on a server). Written by task H-3.5.
+# Layout and rules: core's docs/adr/0110-deployment-setups-and-layout.md. No secrets or real host names belong here.
+#
+# NOT USABLE YET: this file is an empty placeholder. Don't copy it to a server.

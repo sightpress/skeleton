@@ -1,0 +1,8 @@
+# logrotate rules: keeps the SightPress site's nginx access log 14 days, and rotates SightPress's own log when
+# log.path in config/tenant.php is a file.
+#
+# Used by the one-server guide and the server logs and privacy page (docs: Run SightPress on a server).
+# Written by task H-3.2.
+# Layout and rules: core's docs/adr/0110-deployment-setups-and-layout.md. No secrets or real host names belong here.
+#
+# NOT USABLE YET: this file is an empty placeholder. Don't copy it to a server.
