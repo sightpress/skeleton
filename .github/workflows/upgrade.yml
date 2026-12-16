@@ -1,0 +1,111 @@
+# The upgrade check (H-4.3): the last two released minors, installed from Packagist with the demo content, are
+# updated to the main branches of the skeleton and core with `bin/sightpress upgrade`, then crawled, used (a journey),
+# backed up and restored, on SQLite and on each database server. tools/upgrade/check.sh does the work.
+# Weekly and on demand: gh workflow run upgrade.yml --ref main
+name: Upgrade
+
+on:
+  schedule:
+    - cron: '30 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    name: from ${{ matrix.from }} on ${{ matrix.engine }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ['0.6', '0.7']
+        engine: [sqlite, mysql, mariadb, postgres]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: skeleton
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sightpress/core
+          path: core
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sightpress/module-interface
+          path: module-interface
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sightpress/theme-interface
+          path: theme-interface
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sightpress/theme-default
+          path: theme-default
+
+      # The limits system:check expects for the demo site's uploads, as the skeleton's .env gives PHP-FPM.
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          coverage: none
+          extensions: pdo_sqlite, pdo_mysql, pdo_pgsql, intl, gd, exif, sodium
+          ini-values: date.timezone=UTC, memory_limit=512M, upload_max_filesize=64M, post_max_size=65M, max_input_vars=5000
+          tools: composer:v2
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Start the database server
+        if: matrix.engine != 'sqlite'
+        run: |
+          case "${{ matrix.engine }}" in
+            mysql) docker run -d --name db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=sightpress-root mysql:8.4
+                   sudo apt-get update -qq && sudo apt-get install -y -qq mysql-client >/dev/null
+                   until docker exec db mysqladmin ping -h 127.0.0.1 -psightpress-root --silent; do sleep 2; done ;;
+            mariadb) docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=sightpress-root mariadb:11.8
+                   sudo apt-get update -qq && sudo apt-get install -y -qq mariadb-client >/dev/null
+                   until docker exec db mariadb-admin ping -h 127.0.0.1 -psightpress-root --silent; do sleep 2; done ;;
+            postgres) docker run -d --name db -p 5432:5432 -e POSTGRES_USER=sightpress -e POSTGRES_PASSWORD=sightpress -e POSTGRES_DB=sightpress postgres:18-alpine
+                   sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+                   until docker exec db pg_isready -U sightpress; do sleep 2; done ;;
+          esac
+
+      - name: Install the browser for the journey
+        working-directory: skeleton
+        run: |
+          npm install --no-save --no-audit --no-fund @playwright/test@1
+          npx playwright install --with-deps chromium
+
+      - name: Use the core, module-interface, theme-interface and theme-default checkouts for the update
+        run: |
+          for package in core module-interface theme-interface theme-default; do
+            composer config --global "repositories.sightpress-$package" "{\"type\": \"path\", \"url\": \"${{ github.workspace }}/$package\", \"options\": {\"symlink\": true}}"
+          done
+
+      - name: Install ${{ matrix.from }}, upgrade, crawl, journey, back up and restore
+        working-directory: skeleton
+        env:
+          WORK: ${{ runner.temp }}/upgrade
+        run: tools/upgrade/check.sh "${{ matrix.from }}" "${{ matrix.engine }}"
+
+      - name: Keep what the check left
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upgrade-${{ matrix.from }}-${{ matrix.engine }}
+          path: |
+            ${{ runner.temp }}/upgrade/*.txt
+            ${{ runner.temp }}/upgrade/*.log
+            ${{ runner.temp }}/upgrade/site/var/log/
+            skeleton/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
