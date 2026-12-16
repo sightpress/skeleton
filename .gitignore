@@ -44,3 +44,4 @@ Thumbs.db
 
 # Theme previews written by `bin/sightpress theme:publish-assets` (after composer install/update)
 /public/themes/
+/test-results/
