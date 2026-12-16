@@ -1,0 +1,7 @@
+# Starts sightpress-scheduler.service every minute, and catches up after the server was off (Persistent=true).
+# Install it on one server only.
+#
+# Used by the one-server and several-servers guides (docs: Run SightPress on a server). Written by task H-3.2.
+# Layout and rules: core's docs/adr/0110-deployment-setups-and-layout.md. No secrets or real host names belong here.
+#
+# NOT USABLE YET: this file is an empty placeholder. Don't copy it to a server.

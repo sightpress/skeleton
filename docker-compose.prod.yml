@@ -1,0 +1,9 @@
+# Docker Compose for production, on one host. Use it on its own (docker compose -f docker-compose.prod.yml),
+# never together with docker-compose.yml, which is the local environment.
+#
+# Builds the production target of docker/php/Dockerfile (no dev tools), keeps the code read-only, restarts
+# services, checks their health and runs one scheduler. Used by the Docker Compose guide (docs: Run SightPress on
+# a server). Written by task H-3.1.
+# Layout and rules: core's docs/adr/0110-deployment-setups-and-layout.md. No secrets or real host names belong here.
+#
+# NOT USABLE YET: this file is an empty placeholder; Docker Compose stops with "empty compose file".
