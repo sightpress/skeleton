@@ -23,9 +23,18 @@ step() { printf '\n== %s\n' "$*"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 step '1. Install nginx, PHP and Composer'
-# PHP 8.5 isn't in every distribution yet: on Ubuntu, Ondřej Surý's PPA has it (on Debian: packages.sury.org).
-if ! apt-cache policy "php$PHP_VERSION-fpm" 2>/dev/null | grep -q 'Candidate: [0-9]'; then
+# PHP from the distribution can be older than the latest PHP release, and Composer refuses to install SightPress on
+# a PHP version with known security problems. Ondřej Surý's packages follow PHP's releases: on Ubuntu from his PPA,
+# on Debian from packages.sury.org.
+. /etc/os-release
+if [ "$ID" = ubuntu ]; then
     sudo add-apt-repository --yes ppa:ondrej/php
+else
+    sudo apt-get update
+    sudo apt-get install --yes ca-certificates curl
+    sudo curl -sSLo /usr/share/keyrings/sury-php.gpg https://packages.sury.org/php/apt.gpg
+    echo "deb [signed-by=/usr/share/keyrings/sury-php.gpg] https://packages.sury.org/php/ $VERSION_CODENAME main" \
+        | sudo tee /etc/apt/sources.list.d/sury-php.list >/dev/null
 fi
 sudo apt-get update
 sudo apt-get install --yes nginx sqlite3 unzip \
