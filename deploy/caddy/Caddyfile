@@ -1,9 +1,86 @@
-# SightPress Caddy site: the same rules as deploy/nginx/sightpress.conf, through php_fastcgi.
+# SightPress Caddy site: the same rules as deploy/nginx/sightpress.conf, through php_fastcgi and the PHP-FPM pool of
+# deploy/php-fpm/sightpress.conf. Caddy gets and renews the HTTPS certificate by itself.
 #
-# Upload limits (request_body max_size) from `bin/sightpress system:check --recommend --format=caddy`.
-# Checked with `caddy validate` only: the one-server guide uses nginx.
+# Checked with `caddy validate` only: the one-server guide and its tests use nginx. If something here behaves
+# differently from the nginx file, the nginx file is right; please report it.
 #
-# Used by the one-server guide (docs: Run SightPress on a server). Written by task H-3.2.
+# Before use, change example.org to your website's address, and the upload limit to what
+# `bin/sightpress system:check --recommend --format=caddy` prints for your install. Copy it to
+# /etc/caddy/Caddyfile, then `sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy`.
+# Caddy runs as the caddy user: give it the socket (listen.owner/listen.group = caddy in the pool).
+#
+# Used by the one-server guide, if you use Caddy (docs: Run SightPress on a server).
 # Layout and rules: core's docs/adr/0110-deployment-setups-and-layout.md. No secrets or real host names belong here.
-#
-# NOT USABLE YET: this file is an empty placeholder. Don't copy it to a server.
+
+example.org {
+	root * /srv/sightpress/current/public
+
+	# HSTS: turn it on once HTTPS works for this name. Browsers remember it, so it is hard to undo.
+	#header Strict-Transport-Security "max-age=31536000"
+	header -Server
+	header X-Content-Type-Options nosniff
+
+	# Privacy (GD-8): the access log keeps visitors' addresses 14 days. To keep less, add
+	# `format filter { wrap json; fields { request>remote_ip ip_mask { ipv4 24 ipv6 48 } } }` inside `log`.
+	log {
+		output file /var/log/sightpress/access.log {
+			roll_keep_for 336h
+		}
+	}
+
+	# Upload limit: the largest request. 65MB is the default; `bin/sightpress system:check --recommend
+	# --format=caddy` prints the line for your sites.
+	request_body {
+		max_size 65MiB
+	}
+
+	encode zstd gzip
+
+	# The health check: PHP-FPM's ping, from private networks only (everyone else gets a 404), and 503 while
+	# `bin/sightpress maintenance:on --drain` has drained this server.
+	@health path /.well-known/sightpress-health
+	handle @health {
+		@outside not remote_ip private_ranges
+		respond @outside 404
+		@drained file /srv/sightpress/current/var/maintenance/drain
+		respond @drained 503
+		reverse_proxy unix//run/php/sightpress.sock {
+			transport fastcgi {
+				env SCRIPT_NAME /.well-known/sightpress-health
+				env SCRIPT_FILENAME /.well-known/sightpress-health
+			}
+		}
+	}
+
+	# Dotfiles and the project's private folders are never sent; no PHP file but index.php is ever run.
+	@private {
+		path /.* */.* /sites /sites/* /config /config/* /var /var/* /vendor /vendor/*
+		not path /.well-known/*
+	}
+	respond @private 404
+	@otherPhp {
+		path *.php
+		not path /index.php
+	}
+	respond @otherPhp 404
+
+	# Theme files published by theme:publish-assets: kept a year, and only the types SightPress serves.
+	@themeFiles path_regexp ^/themes/[^/]+/[^/]+/assets-[0-9a-f]+/
+	header @themeFiles Cache-Control "public, max-age=31536000, immutable"
+	@themeSvg path_regexp (?i)^/themes/[^/]+/[^/]+/assets-[0-9a-f]+/.*\.svg$
+	header @themeSvg Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'"
+	@themeFont path_regexp (?i)^/themes/[^/]+/[^/]+/assets-[0-9a-f]+/.*\.woff2$
+	header @themeFont Access-Control-Allow-Origin "*"
+	@themeOther {
+		path_regexp ^/themes/[^/]+/[^/]+/assets-[0-9a-f]+/
+		not path_regexp (?i)\.(css|js|png|jpg|webp|ico|svg|woff2)$
+	}
+	respond @themeOther 404
+
+	# Everything that isn't a file in public/ goes to index.php.
+	php_fastcgi unix//run/php/sightpress.sock {
+		try_files {path} index.php
+		read_timeout 300s
+	}
+	file_server
+}
