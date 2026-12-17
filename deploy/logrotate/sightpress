@@ -1,8 +1,43 @@
-# logrotate rules: keeps the SightPress site's nginx access log 14 days, and rotates SightPress's own log when
-# log.path in config/tenant.php is a file.
+# logrotate rules for SightPress: keep the website's nginx logs 14 days (GD-8), and rotate SightPress's own log.
 #
-# Used by the one-server guide and the server logs and privacy page (docs: Run SightPress on a server).
-# Written by task H-3.2.
+# The nginx logs are in their own folder, /var/log/sightpress (make it with `sudo install -d -m 750 -o root -g adm
+# /var/log/sightpress`), so the distribution's nginx rules don't rotate them as well.
+#
+# Copy it to /etc/logrotate.d/sightpress. logrotate runs every day by itself; try it with
+#   sudo logrotate --debug /etc/logrotate.d/sightpress
+#
+# The access log holds visitors' addresses: keep it no longer than you need (14 days here), and see the masked log
+# format in deploy/nginx/sightpress.conf to keep less. Say how long you keep it in your privacy policy.
+#
+# SightPress's own log is var/log/<APP_ENV>.log unless log.path in config/tenant.php names another file (change the
+# second path then) or a stream such as php://stderr (then delete the second block).
+#
+# Used by the one-server guide and the server logs and privacy page (docs: Run SightPress on a server). Tested on
+# every change by the skeleton's deploy-configs workflow.
 # Layout and rules: core's docs/adr/0110-deployment-setups-and-layout.md. No secrets or real host names belong here.
-#
-# NOT USABLE YET: this file is an empty placeholder. Don't copy it to a server.
+
+/var/log/sightpress/access.log /var/log/sightpress/error.log {
+    daily
+    rotate 14
+    maxage 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    sharedscripts
+    postrotate
+        invoke-rc.d nginx rotate >/dev/null 2>&1 || nginx -s reopen >/dev/null 2>&1 || true
+    endscript
+}
+
+/srv/sightpress/current/var/log/*.log {
+    su sightpress sightpress
+    daily
+    rotate 14
+    maxage 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+}

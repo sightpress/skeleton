@@ -1,7 +1,41 @@
-# Runs `bin/sightpress schedule:run` once (scheduled publishing and every module's jobs).
-# Started every minute by sightpress-scheduler.timer. Install it on one server only.
+# Runs `bin/sightpress schedule:run` once: scheduled publishing and every module's jobs, for every site.
+# Started every minute by sightpress-scheduler.timer. Install both on one server only, even when there are several.
 #
-# Used by the one-server and several-servers guides (docs: Run SightPress on a server). Written by task H-3.2.
+# Copy both files to /etc/systemd/system/, then
+#   sudo systemctl daemon-reload && sudo systemctl enable --now sightpress-scheduler.timer
+# `systemctl list-timers sightpress-scheduler.timer` shows when it last ran; `journalctl -u sightpress-scheduler`
+# shows what it did.
+#
+# Settings such as APP_SECRET come from /srv/sightpress/shared/.env, as for PHP-FPM.
+#
+# Used by the one-server and several-servers guides (docs: Run SightPress on a server). Tested on every change by
+# the skeleton's deploy-configs workflow (the one-server setup run end to end).
 # Layout and rules: core's docs/adr/0110-deployment-setups-and-layout.md. No secrets or real host names belong here.
-#
-# NOT USABLE YET: this file is an empty placeholder. Don't copy it to a server.
+
+[Unit]
+Description=SightPress scheduler (scheduled pages and other jobs)
+After=network-online.target mariadb.service mysql.service postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=sightpress
+Group=sightpress
+WorkingDirectory=/srv/sightpress/current
+EnvironmentFile=/srv/sightpress/shared/.env
+ExecStart=/usr/bin/php bin/sightpress schedule:run --no-interaction
+# A run that hangs doesn't hold up the next ones for long.
+TimeoutStartSec=15min
+
+# It can only write where SightPress keeps data; everything else is read-only to it.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/srv/sightpress

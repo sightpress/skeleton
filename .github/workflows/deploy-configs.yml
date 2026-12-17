@@ -1,0 +1,93 @@
+# The files people copy to a server (deploy/), tested on every change to them:
+#   - configtest: nginx -t, apachectl configtest and caddy validate (tests/deploy/configtest.sh);
+#   - one-server: the one-server guide run end to end on a fresh Ubuntu machine with nginx, PHP-FPM, the scheduler
+#     timer and SQLite (tests/deploy/one-server.sh), ending with system:check green, a page over HTTPS, the upload
+#     limit found through nginx, the health address and a scheduled page published by the timer.
+# core, module-interface, theme-interface and theme-default come from their main branches, as in ci.yml.
+name: Deploy configs
+
+on:
+  pull_request:
+    paths:
+      - 'deploy/**'
+      - 'docker/**'
+      - 'config/**'
+      - 'tests/deploy/**'
+      - '.github/workflows/deploy-configs.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/**'
+      - 'docker/**'
+      - 'config/**'
+      - 'tests/deploy/**'
+      - '.github/workflows/deploy-configs.yml'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  configtest:
+    name: nginx, Apache and Caddy configtest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the web server files
+        run: tests/deploy/configtest.sh
+
+  one-server:
+    name: one server (nginx + PHP-FPM + systemd)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: skeleton
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sightpress/core
+          path: core
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sightpress/module-interface
+          path: module-interface
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sightpress/theme-interface
+          path: theme-interface
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sightpress/theme-default
+          path: theme-default
+
+      # Copies, not symlinks: the sightpress user can't read the runner's home folder.
+      - name: Use the core, module-interface, theme-interface and theme-default checkouts
+        run: |
+          for package in core module-interface theme-interface theme-default; do
+            composer config --global "repositories.sightpress-$package" "{\"type\": \"path\", \"url\": \"$GITHUB_WORKSPACE/$package\", \"options\": {\"symlink\": false}}"
+          done
+
+      # Stands in for the mail provider a real server uses.
+      - name: Start a mail catcher
+        run: docker run --detach --name mailpit --publish 127.0.0.1:1025:1025 axllent/mailpit:v1.27
+
+      - name: Follow the one-server setup
+        env:
+          SOURCE: ${{ github.workspace }}/skeleton
+        run: skeleton/tests/deploy/one-server.sh
+
+      - name: Show the logs
+        if: ${{ failure() }}
+        run: |
+          sudo journalctl -u nginx -u 'php*-fpm' -u sightpress-scheduler --no-pager | tail -n 100
+          sudo tail -n 50 /var/log/sightpress/error.log /srv/sightpress/current/var/log/*.log || true

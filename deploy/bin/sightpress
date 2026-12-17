@@ -1,0 +1,26 @@
+#!/bin/sh
+# Runs bin/sightpress on a server the way the website runs: as the sightpress user, in /srv/sightpress/current, with
+# the settings from /srv/sightpress/shared/.env. So `sudo sightpress system:check` checks what visitors get.
+#
+# Copy it to /usr/local/bin/sightpress and make it executable:
+#   sudo install -m 755 deploy/bin/sightpress /usr/local/bin/sightpress
+#
+# Used by the one-server and several-servers guides (docs: Run SightPress on a server). Tested on every change by
+# the skeleton's deploy-configs workflow (the one-server setup run end to end).
+# Layout and rules: core's docs/adr/0110-deployment-setups-and-layout.md. No secrets or real host names belong here.
+set -eu
+
+project=/srv/sightpress/current
+settings=/srv/sightpress/shared/.env
+
+if [ "$(id -un)" != sightpress ]; then
+    exec sudo -u sightpress -- "$0" "$@"
+fi
+
+cd "$project"
+# The same KEY=value lines systemd reads for PHP-FPM and the scheduler.
+set -a
+# shellcheck disable=SC1090
+. "$settings"
+set +a
+exec php bin/sightpress "$@"

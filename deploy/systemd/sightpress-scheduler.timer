@@ -1,7 +1,17 @@
-# Starts sightpress-scheduler.service every minute, and catches up after the server was off (Persistent=true).
-# Install it on one server only.
+# Starts sightpress-scheduler.service every minute, and once at boot when runs were missed while the server was off
+# (Persistent=true). Install it on one server only, even when there are several.
 #
-# Used by the one-server and several-servers guides (docs: Run SightPress on a server). Written by task H-3.2.
+# Used by the one-server and several-servers guides (docs: Run SightPress on a server). Tested on every change by
+# the skeleton's deploy-configs workflow (the one-server setup run end to end).
 # Layout and rules: core's docs/adr/0110-deployment-setups-and-layout.md. No secrets or real host names belong here.
-#
-# NOT USABLE YET: this file is an empty placeholder. Don't copy it to a server.
+
+[Unit]
+Description=Run the SightPress scheduler every minute
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
